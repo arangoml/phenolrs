@@ -55,12 +55,11 @@ jobs:
           TWINE_PASSWORD: ${{ secrets.TWINE_PASSWORD_TEST }}
         run: twine upload --verbose --repository testpypi dist/*.whl
 
-      - name: Publish to PyPi
-        if: ${{ !github.event.inputs.test_mode }}
-        env:
-          TWINE_USERNAME: __token__
-          TWINE_PASSWORD: ${{ secrets.TWINE_PASSWORD }}
-        run: twine upload --verbose --repository pypi dist/*.whl
+      - uses: actions/upload-artifact@v5
+        with:
+          name: wheels-linux-x86_64
+          path: dist/*.whl
+          if-no-files-found: error
 
   release-linux-arm64:
     runs-on: ubuntu-latest
@@ -122,12 +121,11 @@ jobs:
           TWINE_PASSWORD: ${{ secrets.TWINE_PASSWORD_TEST }}
         run: twine upload --verbose --repository testpypi dist/*.whl
 
-      - name: Publish to PyPi
-        if: ${{ !github.event.inputs.test_mode }}
-        env:
-          TWINE_USERNAME: __token__
-          TWINE_PASSWORD: ${{ secrets.TWINE_PASSWORD }}
-        run: twine upload --verbose --repository pypi dist/*.whl
+      - uses: actions/upload-artifact@v5
+        with:
+          name: wheels-linux-arm64
+          path: dist/*.whl
+          if-no-files-found: error
 
 
 
@@ -166,12 +164,11 @@ jobs:
           TWINE_PASSWORD: ${{ secrets.TWINE_PASSWORD_TEST }}
         run: twine upload --verbose --repository testpypi dist\*.whl
 
-      - name: Publish to PyPi
-        if: ${{ !github.event.inputs.test_mode }}
-        env:
-          TWINE_USERNAME: __token__
-          TWINE_PASSWORD: ${{ secrets.TWINE_PASSWORD }}
-        run: twine upload --verbose --repository pypi dist\*.whl
+      - uses: actions/upload-artifact@v5
+        with:
+          name: wheels-${{ matrix.target }}
+          path: dist/*.whl
+          if-no-files-found: error
 
   release-macos:
     runs-on: macos-latest
@@ -209,9 +206,25 @@ jobs:
           TWINE_PASSWORD: ${{ secrets.TWINE_PASSWORD_TEST }}
         run: twine upload --verbose --repository testpypi dist/*.whl
 
+      - uses: actions/upload-artifact@v5
+        with:
+          name: wheels-${{ matrix.target }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  pypi:
+    needs: [release-linux-x86_64, release-linux-arm64, release-windows, release-macos]
+    if: ${{ !github.event.inputs.test_mode }}
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: wheels-*
+          path: dist/
+          merge-multiple: true
+
       - name: Publish to PyPi
-        if: ${{ !github.event.inputs.test_mode }}
-        env:
-          TWINE_USERNAME: __token__
-          TWINE_PASSWORD: ${{ secrets.TWINE_PASSWORD }}
-        run: twine upload --verbose --repository pypi dist/*.whl
+        uses: pypa/gh-action-pypi-publish@release/v1
